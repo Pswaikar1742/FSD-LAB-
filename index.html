@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Contact Form</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#f6f8fb;color:#102a43;padding:24px}
+    .container{max-width:600px;margin:32px auto;background:#fff;padding:20px;border-radius:8px;box-shadow:0 6px 18px rgba(16,42,67,.08)}
+    h1{margin-top:0;font-size:20px}
+    label{display:block;margin:12px 0 6px;font-weight:600}
+    input[type=text],input[type=email],input[type=tel],textarea,select{width:100%;padding:10px;border:1px solid #dbe7f0;border-radius:6px}
+    textarea{min-height:120px;resize:vertical}
+    .row{display:flex;gap:12px}
+    .row .col{flex:1}
+    button{margin-top:14px;padding:10px 16px;background:#0b69ff;color:#fff;border:none;border-radius:6px;cursor:pointer}
+    button:active{transform:translateY(1px)}
+    .hint{font-size:13px;color:#425b76}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Contact Us</h1>
+    <p class="hint">Please share your details and message; fields with * are required.</p>
+    <form id="contactForm" method="post">
+      <label for="fullname">Full name *</label>
+      <input type="text" id="fullname" name="fullname" required placeholder="PSW">
+
+      <label for="email">Email *</label>
+      <input type="email" id="email" name="email" required placeholder="you@gmail.com">
+
+      <div class="row">
+        <div class="col">
+          <label for="phone">Phone</label>
+          <input type="tel" id="phone" name="phone" placeholder="+1 555 555 5555" pattern="[0-9+ ()-]{7,20}">
+        </div>
+        <div class="col">
+          <label for="subject">Subject</label>
+          <input type="text" id="subject" name="subject" placeholder="Subject">
+        </div>
+      </div>
+
+      <label for="address">Address</label>
+      <input type="text" id="address" name="address" placeholder="City, State">
+
+      <label for="message">Message *</label>
+      <textarea id="message" name="message" required placeholder="Write your message here..."></textarea>
+
+      <button type="submit">Send</button>
+    </form>
+
+    <hr>
+    <h2>Submissions</h2>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button id="exportBtn" style="background:#2d6cdf">Export JSON</button>
+      <button id="clearBtn" style="background:#e02d2d">Clear All</button>
+    </div>
+    <div id="submissionsList">No submissions yet.</div>
+  </div>
+
+  <script>
+    (function(){
+      const form = document.getElementById('contactForm');
+      const listEl = document.getElementById('submissionsList');
+      const exportBtn = document.getElementById('exportBtn');
+      const clearBtn = document.getElementById('clearBtn');
+
+      // IndexedDB helper
+      const DB_NAME = 'contactDB';
+      const STORE = 'submissions';
+      function openDB(){
+        return new Promise((resolve, reject) => {
+          if(!window.indexedDB) return resolve(null);
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        });
+      }
+
+      async function addSubmission(data){
+        // ensure email exists
+        if(!data.email){
+          return false;
+        }
+        const db = await openDB();
+        data.createdAt = new Date().toISOString();
+        if(db){
+          // handle duplicate by email: update existing record if found
+          return new Promise((resolve)=>{
+            const tx = db.transaction(STORE, 'readwrite');
+            const store = tx.objectStore(STORE);
+            // get all and search for same email
+            const getAllReq = store.getAll();
+            getAllReq.onsuccess = ()=>{
+              const all = getAllReq.result || [];
+              const existing = all.find(r => r.email && r.email.toLowerCase() === data.email.toLowerCase());
+              if(existing){
+                // preserve original createdAt if present
+                data.createdAt = existing.createdAt || data.createdAt;
+                // if the store uses a numeric id key, preserve it
+                if(existing.id) data.id = existing.id;
+                store.put(data);
+              } else {
+                store.add(data);
+              }
+            };
+            tx.oncomplete = ()=>resolve(true);
+            tx.onerror = ()=>resolve(false);
+          });
+        } else {
+          // fallback to localStorage with dedupe by email
+          const existing = JSON.parse(localStorage.getItem('submissions')||'[]');
+          const idx = existing.findIndex(r => r.email && r.email.toLowerCase() === data.email.toLowerCase());
+          if(idx >= 0){
+            data.createdAt = existing[idx].createdAt || data.createdAt;
+            existing[idx] = data;
+          } else {
+            existing.push(data);
+          }
+          localStorage.setItem('submissions', JSON.stringify(existing));
+          return true;
+        }
+      }
+
+      async function getAllSubmissions(){
+        const db = await openDB();
+        if(db){
+          return new Promise((resolve)=>{
+            const tx = db.transaction(STORE,'readonly');
+            const store = tx.objectStore(STORE);
+            const req = store.getAll();
+            req.onsuccess = ()=>resolve(req.result);
+            req.onerror = ()=>resolve([]);
+          });
+        } else {
+          return JSON.parse(localStorage.getItem('submissions')||'[]');
+        }
+      }
+
+      async function clearAll(){
+        const db = await openDB();
+        if(db){
+          return new Promise((resolve)=>{
+            const tx = db.transaction(STORE,'readwrite');
+            tx.objectStore(STORE).clear();
+            tx.oncomplete = ()=>resolve(true);
+            tx.onerror = ()=>resolve(false);
+          });
+        } else {
+          localStorage.removeItem('submissions');
+          return true;
+        }
+      }
+
+      function render(subs){
+        if(!subs || subs.length===0){
+          listEl.textContent = 'No submissions yet.';
+          return;
+        }
+        const rows = subs.slice().reverse().map(s=>{
+          return `<div style="padding:8px;border:1px solid #e6eef9;border-radius:6px;margin-bottom:8px">
+            <strong>${escapeHtml(s.fullname||'—')}</strong> <span style="color:#617d98">(${escapeHtml(s.email||'—')})</span>
+            <div style="font-size:13px;color:#425b76;margin-top:6px">${escapeHtml(s.subject||'No subject')} — ${escapeHtml(s.createdAt||'')}</div>
+            <div style="margin-top:6px">${escapeHtml(s.message||'')}</div>
+          </div>`;
+        }).join('\n');
+        listEl.innerHTML = rows;
+      }
+
+      function escapeHtml(str){
+        return String(str)
+          .replace(/&/g,'&amp;')
+          .replace(/</g,'&lt;')
+          .replace(/>/g,'&gt;')
+          .replace(/"/g,'&quot;')
+          .replace(/'/g,'&#039;');
+      }
+
+      form.addEventListener('submit', async function(e){
+        e.preventDefault();
+        if(!this.checkValidity()){
+          this.reportValidity();
+          return;
+        }
+        const data = {
+          fullname: form.fullname.value.trim(),
+          email: form.email.value.trim(),
+          phone: form.phone.value.trim(),
+          subject: form.subject.value.trim(),
+          address: form.address.value.trim(),
+          message: form.message.value.trim()
+        };
+        const ok = await addSubmission(data);
+        if(ok){
+          form.reset();
+          const subs = await getAllSubmissions();
+          render(subs);
+          alert('Saved locally. Use Export to download data.');
+        } else {
+          alert('Could not save submission.');
+        }
+      });
+
+      exportBtn.addEventListener('click', async ()=>{
+        const subs = await getAllSubmissions();
+        const blob = new Blob([JSON.stringify(subs, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'submissions.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+
+      clearBtn.addEventListener('click', async ()=>{
+        if(!confirm('Clear all submissions?')) return;
+        await clearAll();
+        render([]);
+      });
+
+      // initial render
+      getAllSubmissions().then(render);
+    })();
+  </script>
+</body>
+</html>
