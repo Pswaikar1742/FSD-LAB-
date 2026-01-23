@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Jackpot RNG</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#0f1724;color:#e6eef9;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
+    .card{background:#071029;padding:24px;border-radius:10px;box-shadow:0 10px 30px rgba(2,6,23,.6);width:360px}
+    h1{margin:0 0 12px;font-size:20px;color:#9bd1ff}
+    .slots{display:flex;gap:10px;justify-content:center;margin:18px 0}
+    .slot{width:80px;height:80px;border-radius:8px;background:#062235;display:flex;align-items:center;justify-content:center;font-size:32px;color:#fff;border:2px solid #0b4b7a}
+    .controls{display:flex;gap:8px;justify-content:center}
+    button{padding:10px 14px;border-radius:8px;border:none;background:#06b6d4;color:#042027;cursor:pointer;font-weight:700}
+    button:active{transform:translateY(1px)}
+    .result{margin-top:14px;text-align:center;font-weight:700}
+    .hint{font-size:13px;color:#9fb6cc;text-align:center;margin-top:6px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Jackpot Game — 3 Matching Numbers Wins</h1>
+    <div class="slots">
+      <div id="slot0" class="slot">—</div>
+      <div id="slot1" class="slot">—</div>
+      <div id="slot2" class="slot">—</div>
+    </div>
+    <div class="controls">
+      <button id="spinBtn">Spin</button>
+      <button id="quickBtn">Quick</button>
+    </div>
+    <div id="result" class="result"></div>
+    <div class="hint">Numbers are 0–9. Probability of jackpot: 1/100.</div>
+  </div>
+
+  <script>
+    // Simple 3-slot RNG with jackpot detection
+    (function(){
+      const slots = [document.getElementById('slot0'), document.getElementById('slot1'), document.getElementById('slot2')];
+      const spinBtn = document.getElementById('spinBtn');
+      const quickBtn = document.getElementById('quickBtn');
+      const resultEl = document.getElementById('result');
+
+      function randDigit(){ return Math.floor(Math.random()*10); }
+
+      // animate slot by replacing numbers rapidly, returns a promise that resolves with final value
+      function spinSlot(el, duration){
+        return new Promise(resolve=>{
+          const start = Date.now();
+          let iv = setInterval(()=>{
+            el.textContent = randDigit();
+          }, 50);
+          setTimeout(()=>{
+            clearInterval(iv);
+            const final = randDigit();
+            el.textContent = final;
+            resolve(final);
+          }, duration);
+        });
+      }
+
+      async function spinAll(long=false){
+        spinBtn.disabled = true; quickBtn.disabled = true; resultEl.textContent = '';
+        // staggered durations for visual effect
+        const base = long ? 900 : 260;
+        const d0 = base + Math.floor(Math.random()*200);
+        const d1 = base + 200 + Math.floor(Math.random()*200);
+        const d2 = base + 400 + Math.floor(Math.random()*200);
+        const p0 = spinSlot(slots[0], d0);
+        const p1 = spinSlot(slots[1], d1);
+        const p2 = spinSlot(slots[2], d2);
+        const [v0,v1,v2] = await Promise.all([p0,p1,p2]);
+        checkResult(v0,v1,v2);
+        spinBtn.disabled = false; quickBtn.disabled = false;
+      }
+
+      function checkResult(a,b,c){
+        if(a === b && b === c){
+          resultEl.style.color = '#ffd166';n
+          resultEl.textContent = 'JACKPOT! You matched all three numbers!';
+        } else {
+          resultEl.style.color = '#9fb6cc';
+          resultEl.textContent = `No match — ${a} ${b} ${c}. Try again.`;
+        }
+      }
+
+      spinBtn.addEventListener('click', ()=>spinAll(true));
+      quickBtn.addEventListener('click', ()=>spinAll(false));
+
+      // initialize with zeros
+      slots.forEach(s=>s.textContent = 0);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagonal Moving Square</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: white;
+        }
+        #square {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 30px;
+            height: 30px;
+            background-color: red;
+        }
+    </style>
+</head>
+<body>
+    <div id="square"></div>
+    <script>
+        const square = document.getElementById('square');
+        let x = 0;
+        let y = 0;
+        let size = 30;
+        let dx = 1; // Direction for x-axis
+        let dy = 1; // Direction for y-axis
+
+        function moveSquare() {
+            // Update position
+            x += dx * size;
+            y += dy * size;
+
+            // Check for boundaries and reverse direction if needed
+            if (x + size >= window.innerWidth) {
+                x = window.innerWidth - size; // Ensure it reaches the right edge
+                dx *= -1;
+            } else if (x <= 0) {
+                x = 0; // Ensure it reaches the left edge
+                dx *= -1;
+            }
+
+            if (y + size >= window.innerHeight) {
+                y = window.innerHeight - size; // Ensure it reaches the bottom edge
+                dy *= -1;
+            } else if (y <= 0) {
+                y = 0; // Ensure it reaches the top edge
+                dy *= -1;
+            }
+
+            // Update square size and position
+            square.style.left = `${x}px`;
+            square.style.top = `${y}px`;
+
+            // Call the function again after 1 second
+            setTimeout(moveSquare, 1000);
+        }
+
+        // Start moving the square
+        moveSquare();
+
+        // Adjust position and size on window resize
+        window.addEventListener('resize', () => {
+            x = Math.min(x, window.innerWidth - size);
+            y = Math.min(y, window.innerHeight - size);
+            square.style.left = `${x}px`;
+            square.style.top = `${y}px`;
+        });
+    </script>
+</body>
+</html>

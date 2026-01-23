@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bouncing Ball</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: white;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="bouncingCanvas"></canvas>
+    <script>
+        const canvas = document.getElementById('bouncingCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas to full window size
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let ball = {
+            x: null, // Ball starts off-screen
+            y: null,
+            radius: 10,
+            dx: 4,
+            dy: -4,
+            visible: false // Ball is initially not visible
+        };
+
+        // Draw the ball
+        function drawBall() {
+            if (ball.visible) {
+                ctx.beginPath();
+                ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'red'; // Ball is red
+                ctx.fill();
+                ctx.closePath();
+            }
+        }
+
+        // Update ball position
+        function updateBall() {
+            if (ball.visible) {
+                if (ball.y <= 0) {
+                    ball.dy = Math.abs(ball.dy); // Reverse direction to move down
+                }
+
+                if (ball.y >= ball.targetY && ball.dy > 0) {
+                    ball.dy = 0; // Stop the ball at the target position
+                    ball.y = ball.targetY; // Ensure it stops exactly at the target
+                }
+
+                ball.y += ball.dy;
+            }
+        }
+
+        // Clear canvas
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Animation loop
+        function animate() {
+            clearCanvas();
+            drawBall();
+            updateBall();
+            requestAnimationFrame(animate);
+        }
+
+        // Update line position on click
+        canvas.addEventListener('click', (event) => {
+            ball.x = event.clientX;
+            ball.y = event.clientY;
+            ball.targetY = event.clientY; // Store the click position as the target
+            ball.dy = -10; // Move upward
+            ball.radius = 50; // Ball starts as a big red ball
+            ball.visible = true; // Make the ball visible
+        });
+
+        animate();
+
+        // Adjust canvas size on window resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>
